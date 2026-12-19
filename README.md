@@ -88,6 +88,7 @@ Please note that even if the action is built to be easier as possible to use, it
 - `changed`: either "true" or "false", indicates whether the version has changed.
 - `type`: if the version has changed, it tries to find the type of bump (e.g. "patch", "minor", ...). To see the full list of available types, please refer to the [`semver-diff` docs](https://github.com/sindresorhus/semver-diff/blob/1f2ac09e19213122094b9c49c7ac9bf4089da93b/readme.md)
 - `version`: if the version has changed, it shows the version number (e.g. "1.0.2")
+- `version-line` gives the one-based line number of the added version field in the matched commit. For example, use `steps.check.outputs.version-line` as the line for a release annotation. Pair it with the `commit` output because later edits may shift the line. Static checks and ambiguous or unavailable patches provide no location.
 - `commit`: if the version has changed, it shows the sha of the commit where the change has been found.
 
 To access these outputs, you need to access the context of the step you previously set up: you can find more info about steps contexts [here](https://help.github.com/en/articles/contexts-and-expression-syntax-for-github-actions#steps-context).

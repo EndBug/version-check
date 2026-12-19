@@ -9,6 +9,7 @@ import {
   startGroup,
   endGroup
 } from '@actions/core'
+import { patchCoordinates } from '@mattbusel/throng-review/coordinates'
 import got from 'got'
 import { readFileSync } from 'fs'
 import { join, normalize } from 'path'
@@ -36,7 +37,7 @@ const packageFileName = normalize(getInput('file-name') || 'package.json'),
 let packageFileURL = (getInput('file-url') || '').trim()
 const allowedTags = ['::before']
 
-type outputKey = 'changed' | 'type' | 'version' | 'commit'
+type outputKey = 'changed' | 'type' | 'version' | 'commit' | 'version-line'
 const outputs: Partial<Record<outputKey, string | boolean>> = {}
 
 // #region Functions
@@ -348,6 +349,11 @@ async function checkDiff(sha: string, version: string) {
       return false
     }
 
+    if (!pkg.patch) {
+      info(`- ${sha.substr(0, 7)}: no package patch available`)
+      return false
+    }
+
     const versionLines: {
       added?: string
       deleted?: string
@@ -397,6 +403,8 @@ async function checkDiff(sha: string, version: string) {
     if (versions.deleted)
       output('type', semverDiff(versions.deleted, versions.added as string))
     output('commit', commit.sha)
+    const line = versionLine(pkg.patch)
+    if (line !== undefined) output('version-line', String(line))
 
     info(`- ${sha.substr(0, 7)}: match found, more info below`)
     return true
@@ -404,6 +412,21 @@ async function checkDiff(sha: string, version: string) {
     error(`An error occurred in checkDiff:\n${e}`)
     throw new ExitError(1)
   }
+}
+
+// GitHub returns per-file hunks without file headers. Match visible additions
+// in order and only expose an unambiguous location at the matched commit.
+function versionLine(patch: string): number | undefined {
+  const additions = patch.split('\n').filter((line) => line.startsWith('+'))
+  let index = 0
+  let line: number | undefined
+  for (const row of patchCoordinates(patch)) {
+    if (row.type !== 'added') continue
+    if (!additions[index++].includes('"version":')) continue
+    if (line !== undefined) return
+    line = row.newLine
+  }
+  return index === additions.length ? line : undefined
 }
 
 function trimTrailingSlashFromUrl(rawUrl) {
@@ -486,7 +509,7 @@ interface CommitResponse extends PartialCommitResponse {
     status: string
     raw_url: string
     blob_url: string
-    patch: string
+    patch?: string
   }[]
 }
 
